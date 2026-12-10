@@ -72,11 +72,7 @@ void Timeline::remove(const KeyAddr& addr) // We use the address because superke
     {
         if (entries[i].addr == addr)
         {
-            for (uint8_t j = i; j < count - 1; j++)
-            {
-                entries[j] = entries[j + 1];
-            }
-            count--;
+            remove_at(i);
             return;
         }
     }
@@ -243,6 +239,15 @@ bool Timeline::has_pending_superkey() const
         }
     }
     return false;
+}
+
+void Timeline::remove_at(uint8_t index)
+{
+    for (uint8_t j = index; j < count - 1; j++)
+    {
+        entries[j] = entries[j + 1];
+    }
+    count--;
 }
 
 Timeline timeline; // Global instance of Timeline

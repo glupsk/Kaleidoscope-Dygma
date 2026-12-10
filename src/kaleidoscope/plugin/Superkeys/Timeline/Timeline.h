@@ -49,6 +49,7 @@ private:
 
     bool check_interruptions();
     bool key_is_present( Utils::TimelineEntry key );
+    void remove_at(uint8_t index);
 };
 extern Timeline timeline;
 
