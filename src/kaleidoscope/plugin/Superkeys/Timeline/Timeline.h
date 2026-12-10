@@ -55,10 +55,19 @@ public:
     // up as that action, so its release arrives here as a regular key.
     void release(const KeyAddr& addr);
 
+    // Is process_superkeys_in_order() pressing a regular key it held back,
+    // right now? That press is injected, which plugins ahead of keyRoleManager
+    // otherwise ignore. One that let the key through as an ordinary key only
+    // because a superkey was undecided can ask this and take the key back.
+    bool is_delivering_held_back_key() const { return delivering_held_back_key_; }
+
 private:
 
     Utils::TimelineEntry entries[MAX_ENTRIES];
     uint8_t count = 0;
+
+    // Set while process_superkeys_in_order() presses a held-back key.
+    bool delivering_held_back_key_ = false;
 
     bool check_interruptions();
     bool key_is_present( Utils::TimelineEntry key );

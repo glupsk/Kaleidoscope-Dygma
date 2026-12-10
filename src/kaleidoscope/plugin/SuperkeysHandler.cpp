@@ -416,6 +416,11 @@ bool SuperkeysHandler::hasPendingSuperkey()
     return timeline.has_pending_superkey();
 }
 
+bool SuperkeysHandler::isDeliveringHeldBackKey()
+{
+    return timeline.is_delivering_held_back_key();
+}
+
 EventHandlerResult SuperkeysHandler::beforeReportingState()
 {
     // Process superkeys in timeline order to preserve correct finalization sequence

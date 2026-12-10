@@ -591,6 +591,11 @@ bool KeyRoleManager::isReplayingQueuedEvent()
     return qukeys.isReplayingQueuedEvent();
 }
 
+bool KeyRoleManager::isDeliveringHeldBackKey()
+{
+    return superkeysHandler.isDeliveringHeldBackKey();
+}
+
 EventHandlerResult KeyRoleManager::onFocusEvent(const char *command)
 {
     EventHandlerResult result = EventHandlerResult::OK;

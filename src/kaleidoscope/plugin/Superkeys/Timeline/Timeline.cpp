@@ -209,7 +209,9 @@ void Timeline::process_superkeys_in_order()
                 }
 
                 // Inject the key press
+                delivering_held_back_key_ = true;
                 handleKeyswitchEvent(entries[i].key, entries[i].addr, IS_PRESSED | INJECTED);
+                delivering_held_back_key_ = false;
 
                 if (entries[i].released)
                 {

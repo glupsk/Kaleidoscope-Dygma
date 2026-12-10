@@ -111,6 +111,16 @@ class KeyRoleManager : public kaleidoscope::Plugin
      */
     bool isReplayingQueuedEvent();
 
+    /**
+     * @brief Is the superkey timeline pressing a key it held back, right now?
+     *
+     * The timeline holds back a key pressed while a superkey is undecided and
+     * presses it, injected, once the superkey finishes. A plugin that let the
+     * key through as an ordinary key because the superkey was undecided can
+     * ask this on that injected press and take the key back.
+     */
+    bool isDeliveringHeldBackKey();
+
     EventHandlerResult onSetup();
 
     /**

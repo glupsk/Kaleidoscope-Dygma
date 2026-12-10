@@ -111,6 +111,16 @@ namespace kaleidoscope
              */
             static bool hasPendingSuperkey();
 
+            /**
+             * @brief Is the timeline pressing a key it held back, right now?
+             *
+             * A key pressed while a superkey is undecided is held back until
+             * the superkey finishes, then pressed as an injected event. A plugin
+             * that let it through as an ordinary key only because the superkey
+             * was undecided can query this and take the key back.
+             */
+            static bool isDeliveringHeldBackKey();
+
             private:
             
             static const superkey_config_t * p_superkey_config;
