@@ -244,7 +244,13 @@ void ActionsDriver::send_modifiers_from_flags(uint8_t modif_flags, const KeyAddr
     if (modif_flags & GUI_HELD)
         handleKeyswitchEvent(Key_LeftGui, key_addr, IS_PRESSED | INJECTED);
 
-    kaleidoscope::Runtime.hid().keyboard().sendReport();
+    // No sendReport() here. This often runs in the middle of the key scan (a
+    // superkey's hold fires on its held event), and a report sent then leaves
+    // out every key not scanned yet, so the host saw those keys go up and
+    // typed them again. The modifiers still reach the host ahead of the
+    // superkey's key: that key is pressed in this same cycle, and the
+    // keyboard driver's sendReport() sends a report without it, modifiers
+    // included, before the full one (driver/hid/base/Keyboard.h).
 }
 
 void ActionsDriver::send_modifier(const Key &key, const KeyAddr &key_addr)
