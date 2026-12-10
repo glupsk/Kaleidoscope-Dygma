@@ -130,6 +130,14 @@ namespace Utils
         KeyAddr addr;
         KeyType type;
         void* context; // Apunta a la instancia que gestiona esta key (Superkey*, Macro*, etc.)
+
+        // For NORMAL entries, which are always keys held back until the
+        // superkeys ahead of them finish (Timeline::add() drops the others).
+        // No default values here: that would stop this from being an aggregate
+        // in C++11, and the brace initializers would not compile. Left out of a
+        // brace initializer, both start false.
+        bool released;        // the key went up while held back
+        bool press_replayed;  // its press was sent; its release follows next cycle
     };
 }
 #include "Timeline/Timeline.h"

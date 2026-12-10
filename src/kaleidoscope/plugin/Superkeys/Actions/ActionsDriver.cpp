@@ -143,10 +143,12 @@ bool ActionsDriver::key_can_interrupt(const Key &Action)
     auto ranges_t = static_cast<Utils::KeyRanges>(find_key_type(Action.getRaw()));
     switch (ranges_t)
     {
+    // A key with modifiers attached (ALPHA_WITH_MODIFIERS, such as "(" =
+    // Shift+9) types a character just like a plain key, so it interrupts like
+    // one. Refusing it sent "(" ahead of a waiting superkey's tap.
     case Utils::KeyRanges::LAYER_LOCK:
     case Utils::KeyRanges::DYNAMIC_MACRO:
     case Utils::KeyRanges::LAYER_SHIFT:
-    case Utils::KeyRanges::ALPHA_WITH_MODIFIERS:
     {
         // NRF_LOG_DEBUG("Not superkey key  is NOT interruptable ");
         return false;

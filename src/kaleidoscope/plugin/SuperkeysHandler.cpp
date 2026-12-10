@@ -346,6 +346,9 @@ EventHandlerResult SuperkeysHandler::handle_regular_keys(Key &mapped_key, KeyAdd
 
         Utils::TimelineEntry entry = {mapped_key, key_addr, Utils::KeyType::NORMAL, nullptr};
 
+        // True: the key is held back, to be pressed by
+        // Timeline::process_superkeys_in_order() once the superkeys ahead of it
+        // finish. False: it goes through now, and the timeline keeps no entry.
         if (timeline.add(entry))
         {
             return EventHandlerResult::EVENT_CONSUMED;
@@ -357,12 +360,19 @@ EventHandlerResult SuperkeysHandler::handle_regular_keys(Key &mapped_key, KeyAdd
         {
             save_pressed_modifiers(mapped_key, keyState);
         }
-        // If the key is toggled off, we remove it from the timeline.
-        timeline.remove(key_addr);
+        // A key still held back keeps its place and is typed, as a tap, when
+        // its turn comes. Otherwise this removes the superkey at this address,
+        // as before.
+        timeline.release(key_addr);
     }
     else if (keyIsPressed(keyState))
     {
-        // If the key is pressed, we do nothing.
+        // A key held back stays out of the report until its press is sent, or
+        // the host would get it early, and then again from that press.
+        if (timeline.is_held_back(key_addr))
+        {
+            return EventHandlerResult::EVENT_CONSUMED;
+        }
     }
     return EventHandlerResult::OK;
 }

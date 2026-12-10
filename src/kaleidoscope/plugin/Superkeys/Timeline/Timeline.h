@@ -42,6 +42,19 @@ public:
     // before keyRoleManager and would otherwise hide keys from the timeline.
     bool has_pending_superkey() const;
 
+    // Returns true if the regular key at this address is held back, waiting
+    // for process_superkeys_in_order() to press it. Until then its held events
+    // must stay out of the report, or the host would get the key early, and
+    // then again from the replay.
+    bool is_held_back(const KeyAddr& addr) const;
+
+    // A regular key at this address went up. If it is still held back, its
+    // entry stays, marked released, so the key is still typed, as a tap, when
+    // its turn comes. Otherwise the superkey entry at this address is removed,
+    // as remove() did before: a superkey held into its hold action is looked
+    // up as that action, so its release arrives here as a regular key.
+    void release(const KeyAddr& addr);
+
 private:
 
     Utils::TimelineEntry entries[MAX_ENTRIES];
@@ -49,6 +62,7 @@ private:
 
     bool check_interruptions();
     bool key_is_present( Utils::TimelineEntry key );
+    bool has_held_back_key() const;
     void remove_at(uint8_t index);
 };
 extern Timeline timeline;

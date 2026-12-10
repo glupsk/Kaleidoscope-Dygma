@@ -15,6 +15,7 @@
  */
 #include "Timeline.h"
 #include "Superkeys/Superkey/Superkey.h"
+#include "Superkeys/Actions/ActionsDriver.h"
 
 #define LOG_TIMELINE 0
 
@@ -38,6 +39,15 @@ bool Timeline::add(const Utils::TimelineEntry& entry)
 {
     if (count < MAX_ENTRIES && !key_is_present(entry) )
     {
+        bool is_normal = (entry.type == Utils::KeyType::NORMAL);
+
+        // A key that may overtake a waiting superkey (a layer key, see
+        // ActionsDriver::key_can_interrupt()) is never held back: keys pressed
+        // after it would be looked up on the old layer. Any other key queues
+        // behind the keys already held back, or it would reach the host first.
+        bool may_overtake = is_normal && !ActionsDriver::key_can_interrupt(entry.key);
+        bool must_wait = is_normal && !may_overtake && has_held_back_key();
+
        // NRF_LOG_DEBUG("*************Adding Key to timeline: *************");
         entries[count++] = entry;
 #if LOG_TIMELINE
@@ -46,7 +56,18 @@ bool Timeline::add(const Utils::TimelineEntry& entry)
             NRF_LOG_DEBUG("Entry %d: Key: %d, Type: %d", i, entries[i].key.getRaw(), static_cast<int>(entries[i].type));
         }
 #endif
-        return check_interruptions();
+        bool hold_back = check_interruptions() || must_wait;
+
+        if (is_normal && (may_overtake || !hold_back))
+        {
+            // The caller lets this key through to the host now, so it must not
+            // stay here: process_superkeys_in_order() would press it a second
+            // time once the superkeys ahead of it finish, typing "( (" for " (".
+            // It is the newest entry, so dropping it is just this.
+            count--;
+            return false;
+        }
+        return hold_back;
     }
     return false;
 }
@@ -55,6 +76,13 @@ bool Timeline::key_is_present( Utils::TimelineEntry entry_key )
 {
     for (uint8_t i = 0; i < count; i++)
     {
+        // A key that went up while held back no longer blocks a new press of
+        // the same key: that press is a new entry, queued after it.
+        if (entries[i].released)
+        {
+            continue;
+        }
+
         if (entries[i].key == entry_key.key && entries[i].addr == entry_key.addr)
         {
             return true;
@@ -169,13 +197,32 @@ void Timeline::process_superkeys_in_order()
             if (!has_prev_sk)
             {
                 // No superkeys before this normal key, send it now
-                
+
+                if (entries[i].press_replayed)
+                {
+                    // The key went up while held back, and its press went out
+                    // last cycle: send its release, so it reaches the host as
+                    // a tap and plugins further on see it end.
+                    handleKeyswitchEvent(entries[i].key, entries[i].addr, WAS_PRESSED | INJECTED);
+                    remove_at(i);
+                    break;
+                }
+
                 // Inject the key press
                 handleKeyswitchEvent(entries[i].key, entries[i].addr, IS_PRESSED | INJECTED);
-                
-                // Remove from timeline
-                remove(entries[i].addr);
-                
+
+                if (entries[i].released)
+                {
+                    // Its release follows next cycle; the entry stays until then,
+                    // so keys behind it keep waiting.
+                    entries[i].press_replayed = true;
+                }
+                else
+                {
+                    // Remove from timeline
+                    remove_at(i);
+                }
+
                 break;
             }
         }
@@ -234,6 +281,55 @@ bool Timeline::has_pending_superkey() const
         // outcome is settled, so it is not pending.
         const Superkey* sk = static_cast<const Superkey*>(entries[i].context);
         if (!sk->is_holded())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Timeline::is_held_back(const KeyAddr& addr) const
+{
+    for (uint8_t i = 0; i < count; ++i)
+    {
+        if (entries[i].type == Utils::KeyType::NORMAL && !entries[i].released && entries[i].addr == addr)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Timeline::release(const KeyAddr& addr)
+{
+    // Still held back: keep its place, so it is typed when its turn comes.
+    // Removing it here, as before, lost the key.
+    for (uint8_t i = 0; i < count; ++i)
+    {
+        if (entries[i].type == Utils::KeyType::NORMAL && !entries[i].released && entries[i].addr == addr)
+        {
+            entries[i].released = true;
+            return;
+        }
+    }
+
+    for (uint8_t i = 0; i < count; ++i)
+    {
+        if (entries[i].type == Utils::KeyType::SUPERKEY && entries[i].addr == addr)
+        {
+            remove_at(i);
+            return;
+        }
+    }
+}
+
+bool Timeline::has_held_back_key() const
+{
+    // add() drops every regular key it does not hold back, so any NORMAL entry
+    // is one still waiting for its turn.
+    for (uint8_t i = 0; i < count; ++i)
+    {
+        if (entries[i].type == Utils::KeyType::NORMAL)
         {
             return true;
         }
