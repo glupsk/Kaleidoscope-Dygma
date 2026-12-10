@@ -301,7 +301,11 @@ EventHandlerResult SuperkeysHandler::handle_superkeys(Key &mapped_key, KeyAddr k
         {
             if (SuperkeysHandler_sk_array[pos].get_index() == super_key_index)
             {
-                SuperkeysHandler_sk_array[pos].key_released();
+                // A superkey that is not armed has nothing to finish (see below).
+                if (SuperkeysHandler_sk_array[pos].is_enable())
+                {
+                    SuperkeysHandler_sk_array[pos].key_released();
+                }
                 return EventHandlerResult::EVENT_CONSUMED;
             }
         }
@@ -312,7 +316,16 @@ EventHandlerResult SuperkeysHandler::handle_superkeys(Key &mapped_key, KeyAddr k
         {
             if (SuperkeysHandler_sk_array[pos].get_index() == super_key_index)
             {
-                SuperkeysHandler_sk_array[pos].key_is_pressed();
+                // Only an armed superkey can turn into a hold. A held event can
+                // reach one that already finished: e.g. Qukeys repeats a queued
+                // release as a held key while the key, pressed again, looks up
+                // as this superkey once more. disable() zeroed its hold timer,
+                // which then counts as expired, so key_is_pressed() fired a hold
+                // and left it marked triggered; the next tap then sent nothing.
+                if (SuperkeysHandler_sk_array[pos].is_enable())
+                {
+                    SuperkeysHandler_sk_array[pos].key_is_pressed();
+                }
                 return EventHandlerResult::EVENT_CONSUMED;
             }
         }
