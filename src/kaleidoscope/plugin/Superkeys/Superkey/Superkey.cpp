@@ -99,8 +99,30 @@ void Superkey::run()
             bool has_prev = timeline.has_previous_superkey_pending(this->keyaddr_);
             if (!has_prev)
             {
+                Key action = superkey_config_
+                           ? ActionsDriver::return_type(superKeyState.tap_count, superkey_config_).key
+                           : Key_NoKey;
+
                 timeout();
+
+                // The key may still be down, and the core now looks it up as
+                // the action just sent. A modifier stays pressed for as long as
+                // the key is, so a roll from a Shift tap into a letter types a
+                // capital. Anything else was a tap and must not repeat: the key
+                // does nothing more until it comes up.
+                if (!ActionsDriver::isOnlyModifier(action))
+                {
+                    Layer.updateLiveCompositeKeymap(keyaddr_, Key_NoKey);
+                }
+
                 disable();
+
+                // disable() zeroed trigger_timer, which counts as expired. Going
+                // on to the check below called timeout() again with no taps left
+                // and pressed an empty action (0xFFFF) at this address. The core
+                // then looked the key up as that, so a Shift tap was let go one
+                // cycle later and the letter that interrupted it came out lowercase.
+                return;
             }
             else
             {
